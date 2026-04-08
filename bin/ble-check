@@ -1,0 +1,27 @@
+#!/usr/bin/env python
+#import argparse
+import numpy as np
+
+import subprocess
+import json
+#try:
+#  subprocess.check_output('timeout 6 /usr/bin/xvfb-run /usr/bin/wireshark -i 11 -k -w temp.pcap',shell=True)
+#except:
+#  pass
+jsonstring = subprocess.check_output('/usr/bin/tshark -r temp.pcap -T json',shell=True)
+data = json.loads(jsonstring)
+temp = {'37':[],'38':[],'39':[]}
+for d in data:
+  #try:
+    l = d['_source']['layers']
+    if 'btle.target_address' not in l['btle']: continue
+    if l['btle']['btle.target_address'] != '80:ea:ca:70:00:04': continue
+    
+    print(l['btle']['btle.advertising_address'], l['nordic_ble']['nordic_ble.rssi'])
+    temp[l['nordic_ble']['nordic_ble.channel']].append(l['nordic_ble']['nordic_ble.rssi'])
+
+for channel,rssis in temp.items():
+  print(channel,np.mean([int(r) for r in rssis]),np.std([int(r) for r in rssis])/np.sqrt(len(rssis)))
+  #except:
+  #  print(".")
+#parser = argparse.ArgumentParser(description='Checks the transmitters are working.')
