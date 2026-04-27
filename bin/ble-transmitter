@@ -1,0 +1,42 @@
+#!/usr/bin/env python
+import argparse
+import numpy as np
+import os
+import subprocess
+from BLEtools import get_peaks
+import json
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description='Records the location of a transmitter. Run this while next to the transmitter.')
+
+parser.add_argument('session',type=str,help='Path to the session')
+parser.add_argument('--id',required=False,type=str,help='ID of the transmitter to store. Default will use the strongest signal.',default=None)
+
+args = parser.parse_args()
+
+transmitter_id = args.id
+
+os.makedirs(args.session, exist_ok=True)
+
+if transmitter_id is None:
+    print("No ID specified, searching for strongest signal")
+    foundIDs,peakRSSIs,peakAngles = get_peaks()
+    if len(foundIDs)==0:
+        print("Failed to record transmitter: No ID specified, and none found.")
+        os.exit(1)
+    for ID,peak,ang in zip(foundIDs,peakRSSIs,peakAngles):
+        print("%5s: RSSI=%3d; angle=%3d" % (ID,peak,ang)) 
+    idx = np.argsort(peakRSSIs)
+    transmitter_id = foundIDs[idx]
+
+print("Using %s" % transmitter_id)
+json_config_filename = Path(args.session) / 'config%s.json' % transmitter_id
+print("Creating config file: %s" % json_config_filename)
+print(json_config_filename)
+
+config = {'switched_on':'12:03:32', 'coordinates':{'lat':12.2213,'long':43.3232}, 'angle_offset': None, 'switched_on_exact_time': None}
+
+with open(json_config_filename,'w') as f:
+    json.dump(f,config)
+
+
