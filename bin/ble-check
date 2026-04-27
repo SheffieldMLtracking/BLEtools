@@ -1,8 +1,6 @@
 #!/usr/bin/env python
-#import argparse
+
 from BLEtools import get_peaks
-
-
 foundIDs,peakRSSIs,peakAngles = get_peaks()
 
 print("Transmitters found: " + str(foundIDs))
