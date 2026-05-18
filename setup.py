@@ -11,6 +11,6 @@ setup(
   keywords = ['bee','BLE'],
   classifiers = [],
   install_requires=['numpy'],
-  #later these need adding ...
-  #scripts=['bin/ble-new-session','bin/ble-web','bin/ble-check','bin/ble-calibration','bin/ble-transmitter'],
+  
+  scripts=['bin/ble-tagread','bin/ble-web','bin/ble-check','bin/ble-calibration','bin/ble-transmitter'],
 )

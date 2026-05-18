@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="cache-control" content="no-cache">
+    <meta http-equiv="pragma" content="no-cache">
+    <script src="jquery.js"></script>
+    <title>&#x1F41D;LE Tools</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover { background-color: #45a049; }
+        button:disabled { background-color: #aaa; cursor: not-allowed; }
+        input[type="text"] {
+            padding: 8px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            width: 300px;
+        }
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        #output {
+            background-color: #f4f4f4;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            height: 200px;
+            overflow-y: scroll;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>&#x1F41D;LE Tools</h1>
+    <div class="row">
+        <label><b>Session:</b></label>
+        <input type="text" id="session" placeholder="Enter session path" />
+    </div>
+    <hr>
+    <div class="row">
+        <button id="btn-check" onclick="runCheck()">Check Transmitter</button>
+    </div>
+    <div class="row">
+    <input type="text" id="transmitter-id" placeholder="ID (optional)" />
+    <button id="btn-transmitter" onclick="runTransmitter()">Register Transmitter</button>
+    <button id="btn-confirm" onclick="runConfirm()" disabled style="background-color: #3498db; display:none;">Confirm: </button>
+	</div>
+    <div class="row">
+        <input type="text" id="beeinfo" placeholder="Bee info" />
+        <button id="btn-tagread" onclick="runTagRead()">Read Tag</button> (timestamp: <span id="timestamp">[none]</span>)
+        <button id="btn-stop" onclick="stopTagRead()" style="background-color: #e74c3c;" disabled>Stop</button>
+    </div>
+    <div class="row">
+    	<button id="btn-calibration" onclick="runCalibration()">Collect Calibration Data</button>
+    </div>
+    <h3>Output:</h3>
+    <pre id="output">Output will appear here...</pre>
+    <script>
+        $(document.body).ready(
+        setInterval(function () {
+                  checkTagRead()
+                },1000)
+        );
+        async function streamResponse(url, options) {
+            const outputBox = document.getElementById('output');
+            outputBox.innerText = '';
+            const res = await fetch(url, options);
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                outputBox.innerText += decoder.decode(value);
+                outputBox.scrollTop = outputBox.scrollHeight;
+            }
+        }
+
+        function runCheck() {
+            $.get('/run_check');
+        }
+
+        function runTagRead() {
+            const session = document.getElementById('session').value;
+            const beeinfo = document.getElementById('beeinfo').value;
+            if (!session) { alert('Please enter a session path first.'); return; }
+            if (!beeinfo) { alert('Please enter bee info.'); return; }
+            const btn = document.getElementById('btn-tagread');
+            //btn.disabled = true;
+            document.getElementById('btn-stop').disabled = false;
+            btn.innerText = 'Running...';
+            url = "/run_tagread"+'/'+session+'/'+beeinfo;
+            $.getJSON(url, function(data) {
+              $('span#timestamp').text(data['timestamp']);
+            });
+            
+            btn.disabled = false;
+            btn.innerText = 'Read Tag';
+        }
+        
+        function checkTagRead() {
+          $.get('/check_tagread', function(data) {$('#output').text(data);});
+        }
+
+	      function stopTagRead() {
+	        $.get('/stop_tagread');
+	      }
+	      
+    function runTransmitter() {
+        selectedCharacter = null;
+        const session = document.getElementById('session').value;
+        const id = document.getElementById('transmitter-id').value;
+        if (!session) { alert('Please enter a session path first.'); return; }
+        if (!id) { alert('Please enter an id first.'); return; }
+        $.get('/run_transmitter/'+session+'/'+id);
+}
+
+async function runConfirm() {
+    const session = document.getElementById('session').value;
+    if (!session) { alert('Please enter a session path first.'); return; }
+    if (!selectedCharacter) { alert('No character selected.'); return; }
+
+    const btn = document.getElementById('btn-confirm');
+    //btn.disabled = true;
+    btn.style.display = 'none';
+    await streamResponse('/run_transmitterconfirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session, character: selectedCharacter })
+    });
+}
+
+function runCalibration() {
+    const session = document.getElementById('session').value;
+    if (!session) { alert('Please enter a session path first.'); return; }
+    $.get('/run_calibration/'+session)
+}
+    </script>
+</body>
+</html>

@@ -1,6 +1,57 @@
 #!/usr/bin/env python
-#import argparse
+import argparse
 import numpy as np
 import os
 import subprocess
+from BLEtools import get_peaks, check_nrf52dk_connection, clear_nrf52dk_buffer, get_gps_position
 import json
+from pathlib import Path
+from datetime import datetime
+import serial
+import pynmea2
+
+timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+parser = argparse.ArgumentParser(description='Collects calibration 10s of BLE data and GPS point.')
+
+parser.add_argument('session',type=str,help='Path to the session')
+
+args = parser.parse_args()
+
+print("Collecting calibration point...")
+
+check_nrf52dk_connection()
+clear_nrf52dk_buffer()
+
+os.makedirs(os.path.join('nestfinding',args.session,'Calibration'), exist_ok=True)
+
+data = []
+foundIDs, peakRSSIs, peakAngles, foundPackets, foundRSSIs = get_peaks(returnData = True)
+
+position = get_gps_position()
+
+print(f"GPS Position: {position['latitude']} {position['longitude']}")
+
+data.append({"lat":position['latitude']})
+data.append({"lon":position['longitude']})
+
+data.append({"peakIDs":foundIDs})
+data.append({"peakRSSIs":peakRSSIs})
+data.append({"peakAngles":peakAngles})
+for i in range(len(foundPackets)):
+    data.append({"RSSI": foundRSSIs[i], "Address": foundPackets[i]})
+
+
+with open(os.path.join('nestfinding', args.session, 'Calibration', f'calibration_{timestamp}.json'), 'w') as f:
+    json.dump(data, f, indent=4)
+
+print("Calibration data collected. Transmitters seen :" + str(foundIDs))
+
+#json_config_filename = Path(args.session) / 'config%s.json' % transmitter_id
+#print("Creating config file: %s" % json_config_filename)
+#print(json_config_filename)
+
+#config = {'switched_on':'12:03:32', 'coordinates':{'lat':12.2213,'long':43.3232}, 'angle_offset': None, 'switched_on_exact_time': None}#
+
+#with open(json_config_filename,'w') as f:
+#    json.dump(f,config)

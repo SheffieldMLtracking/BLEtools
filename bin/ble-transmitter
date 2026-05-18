@@ -3,40 +3,38 @@ import argparse
 import numpy as np
 import os
 import subprocess
-from BLEtools import get_peaks
+from BLEtools import get_peaks, check_nrf52dk_connection, clear_nrf52dk_buffer, get_gps_position
 import json
 from pathlib import Path
+from datetime import datetime
+import serial
+import pynmea2
+
+timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
 parser = argparse.ArgumentParser(description='Records the location of a transmitter. Run this while next to the transmitter.')
 
 parser.add_argument('session',type=str,help='Path to the session')
-parser.add_argument('--id',required=False,type=str,help='ID of the transmitter to store. Default will use the strongest signal.',default=None)
+parser.add_argument('id',type=str,help='ID of the transmitter to store.')
 
 args = parser.parse_args()
 
-transmitter_id = args.id
+os.makedirs(os.path.join('nestfinding',args.session,'Transmitters', args.id), exist_ok=True)
 
-os.makedirs(args.session, exist_ok=True)
+# get GPS position currently and pop that into a json file with the transmitter ID
 
-if transmitter_id is None:
-    print("No ID specified, searching for strongest signal")
-    foundIDs,peakRSSIs,peakAngles = get_peaks()
-    if len(foundIDs)==0:
-        print("Failed to record transmitter: No ID specified, and none found.")
-        os.exit(1)
-    for ID,peak,ang in zip(foundIDs,peakRSSIs,peakAngles):
-        print("%5s: RSSI=%3d; angle=%3d" % (ID,peak,ang)) 
-    idx = np.argsort(peakRSSIs)
-    transmitter_id = foundIDs[idx]
+print("Getting position of transmitter " + str(args.id))
 
-print("Using %s" % transmitter_id)
-json_config_filename = Path(args.session) / 'config%s.json' % transmitter_id
-print("Creating config file: %s" % json_config_filename)
-print(json_config_filename)
+data = []
 
-config = {'switched_on':'12:03:32', 'coordinates':{'lat':12.2213,'long':43.3232}, 'angle_offset': None, 'switched_on_exact_time': None}
+data.append({"id":args.id})
 
-with open(json_config_filename,'w') as f:
-    json.dump(f,config)
+position = get_gps_position()
 
+print(f"GPS Position: {position['latitude']} {position['longitude']}")
 
+data.append({"lat":position['latitude']})
+data.append({"lon":position['longitude']})
+
+with open(os.path.join('nestfinding', args.session, 'Transmitters',args.id, f'transmitter_{timestamp}.json'), 'w') as f:
+    json.dump(data, f, indent=4)

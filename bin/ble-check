@@ -1,6 +1,12 @@
 #!/usr/bin/env python
 
-from BLEtools import get_peaks
+from BLEtools import get_peaks, check_nrf52dk_connection, clear_nrf52dk_buffer
+
+print("Scanning for transmitter packets...")
+
+check_nrf52dk_connection()
+clear_nrf52dk_buffer()
+
 foundIDs,peakRSSIs,peakAngles = get_peaks()
 
 print("Transmitters found: " + str(foundIDs))
