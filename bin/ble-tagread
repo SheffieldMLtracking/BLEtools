@@ -1,0 +1,46 @@
+#!/usr/bin/env python
+
+import os
+from BLEtools import read_tag, check_nrf52dk_connection, clear_nrf52dk_buffer
+import argparse
+import json
+from datetime import datetime
+
+import sys
+sys.stdout.reconfigure(line_buffering=True)
+
+parser = argparse.ArgumentParser(description='Looks for a tag 10 times and if found, starts reading data from it.')
+
+parser.add_argument('session',type=str,help='Path to the session')
+parser.add_argument('beeinfo', type=str, help = 'Observations of bee tagged')
+parser.add_argument('timestamp',type=str,help='Timestamp (ideally %Y%m%d_%H%M%S, defaults to current time)',default=None)
+args = parser.parse_args()
+
+print("Starting BLE Tag Read")
+
+check_nrf52dk_connection()
+clear_nrf52dk_buffer()
+
+os.makedirs(os.path.join('nestfinding',args.session,'TagData'), exist_ok=True)
+
+if args.timestamp is None:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+else:
+    timestamp = args.timestamp
+
+RSSIs, packets = read_tag()
+
+for i in range(len(RSSIs)):
+    print(str(RSSIs[i]) + "           " + str(packets[i]))
+
+data = []
+
+for j in range(len(RSSIs)):
+    data.append({
+        "packet": packets[j],
+        "rssi": RSSIs[j]
+    })
+data.append({"beeinfo": args.beeinfo})
+
+with open(os.path.join('nestfinding', args.session, 'TagData', f'output_{timestamp}.json'), 'w') as f:
+    json.dump(data, f, indent=4)
